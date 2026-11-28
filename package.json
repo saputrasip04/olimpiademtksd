@@ -1,0 +1,28 @@
+{
+  "name": "olimpiade-mtk-sd",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aplikasi latihan olimpiade matematika kelas 2 menuju kelas 3 SD",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "node server/main.ts",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "seed": "node server/seed.ts",
+    "start": "node server/main.ts"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11",
+    "vitest": "^3.0.4"
+  }
+}
