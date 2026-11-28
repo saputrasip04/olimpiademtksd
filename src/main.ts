@@ -76,6 +76,22 @@ function formatClock(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+function toggleFullscreen(): void {
+  try {
+    if (!document.fullscreenElement) {
+      const el = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (el.requestFullscreen) void el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else if (document.exitFullscreen) {
+      void document.exitFullscreen();
+    }
+  } catch {
+    // Abaikan jika peramban tidak mengizinkan layar penuh
+  }
+}
+
 function getWeekDays(): Array<{ label: string; done: boolean }> {
   const now = new Date();
   const day = now.getDay();
@@ -228,6 +244,7 @@ function home(): void {
       <div class="toolbar">
         <button class="btn-small" type="button" id="btn-theme">Tema: ${themeText}</button>
         <button class="btn-small" type="button" id="btn-timer">Timer: ${settings.timer ? "Nyala" : "Mati"}</button>
+        <button class="btn-small" type="button" id="btn-fs">Mode TV (Layar Penuh)</button>
         <button class="btn-small" type="button" id="btn-parent">
           ${authUser ? "Portal Orang Tua ✓" : "Akun Orang Tua"}
         </button>
@@ -274,6 +291,7 @@ function home(): void {
     setSettings({ ...settings, timer: !settings.timer });
     home();
   };
+  document.getElementById("btn-fs")!.onclick = toggleFullscreen;
   document.getElementById("btn-parent")!.onclick = () => parentPortal();
   document.getElementById("btn-export")!.onclick = exportLocalData;
   document.getElementById("btn-import")!.onclick = importLocalData;
@@ -471,6 +489,7 @@ function quiz(): void {
       </div>
       <div class="quiz-right">
         ${settings.timer ? `<span id="quiz-timer" class="timer-pill">${formatClock(elapsed)}</span>` : ""}
+        <button class="btn-small" type="button" id="btn-q-fs">Layar Penuh</button>
         <button class="btn-small" type="button" id="btn-quit">Keluar</button>
       </div>
     </div>
@@ -479,15 +498,22 @@ function quiz(): void {
       <div class="progress-fill" style="width: ${pct}%"></div>
     </div>
 
-    <article class="card">
-      <div class="q-bank-label">Bank ${S.bi + 1}: ${esc(TT[S.bi])}</div>
-      <p class="q-text">${esc(q.q)}</p>
-      ${q.svg ? `<div class="q-svg-wrap">${q.svg}</div>` : ""}
-      <div class="options">${optsHtml}</div>
-      ${feedbackHtml}
+    <article class="card quiz-card">
+      <div class="quiz-grid">
+        <div class="q-panel">
+          <div class="q-bank-label">Bank ${S.bi + 1}: ${esc(TT[S.bi])}</div>
+          <p class="q-text">${esc(q.q)}</p>
+          ${q.svg ? `<div class="q-svg-wrap">${q.svg}</div>` : ""}
+        </div>
+        <div class="opts-panel">
+          <div class="options">${optsHtml}</div>
+        </div>
+        ${feedbackHtml ? `<div class="fb-panel">${feedbackHtml}</div>` : ""}
+      </div>
     </article>
   `;
 
+  document.getElementById("btn-q-fs")!.onclick = toggleFullscreen;
   document.getElementById("btn-quit")!.onclick = home;
   app.querySelectorAll<HTMLButtonElement>(".opt-btn").forEach(btn => {
     btn.onclick = () => pick(Number(btn.dataset.idx));
@@ -608,21 +634,25 @@ async function res(): Promise<void> {
   const app = document.getElementById("app")!;
   app.innerHTML = `
     <section class="card res-card">
-      <div>Bank ${bi + 1}: ${esc(TT[bi])}</div>
-      <div class="res-score">${score}/${total}</div>
-      <div class="res-msg">${esc(msg)}</div>
-      <p class="res-sub">
-        ${retryMode ? "Sesi mengulang soal yang salah selesai." : "Skor terbaikmu sudah tersimpan."}
-        ${settings.timer ? ` • Waktu: ${formatClock(durationSec)}` : ""}
-      </p>
+      <div class="res-grid ${wrongCount > 0 ? "has-wrong" : ""}">
+        <div class="res-summary">
+          <div>Bank ${bi + 1}: ${esc(TT[bi])}</div>
+          <div class="res-score">${score}/${total}</div>
+          <div class="res-msg">${esc(msg)}</div>
+          <p class="res-sub">
+            ${retryMode ? "Sesi mengulang soal yang salah selesai." : "Skor terbaikmu sudah tersimpan."}
+            ${settings.timer ? ` • Waktu: ${formatClock(durationSec)}` : ""}
+          </p>
 
-      <div class="res-actions">
-        ${!retryMode && wrongCount > 0 ? `<button class="btn-primary" type="button" id="btn-retry-wrong">Ulangi yang salah (${wrongCount})</button>` : ""}
-        <button class="${!retryMode && wrongCount > 0 ? "btn-secondary" : "btn-primary"}" type="button" id="btn-new-set">Latihan soal baru</button>
-        <button class="btn-secondary" type="button" id="btn-back-home">Kembali</button>
+          <div class="res-actions">
+            ${!retryMode && wrongCount > 0 ? `<button class="btn-primary" type="button" id="btn-retry-wrong">Ulangi yang salah (${wrongCount})</button>` : ""}
+            <button class="${!retryMode && wrongCount > 0 ? "btn-secondary" : "btn-primary"}" type="button" id="btn-new-set">Latihan soal baru</button>
+            <button class="btn-secondary" type="button" id="btn-back-home">Kembali</button>
+          </div>
+        </div>
+
+        ${wrongReviewHtml}
       </div>
-
-      ${wrongReviewHtml}
     </section>
   `;
 
