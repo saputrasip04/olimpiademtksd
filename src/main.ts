@@ -100,6 +100,10 @@ function getWeekDays(): Array<{ label: string; done: boolean }> {
 }
 
 async function syncCloudContext(): Promise<void> {
+  if (location.hostname.endsWith("github.io")) {
+    backendOnline = false;
+    return;
+  }
   try {
     await api.health();
     backendOnline = true;
@@ -916,7 +920,7 @@ async function parentPortal(statusMsg = ""): Promise<void> {
 // Daftarkan Service Worker PWA bila didukung
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
 }
 
