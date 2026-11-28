@@ -1,0 +1,98 @@
+[
+  {
+    "bank_id": 7,
+    "set_no": 1,
+    "no": 1,
+    "prompt": "Perhatikan pola pasangan bilangan: (2, 6), (3, 9), (4, 12), (5, ...). Bilangan yang tepat untuk melengkapi pasangan terakhir adalah ...",
+    "options": {
+      "A": "13",
+      "B": "14",
+      "C": "15",
+      "D": "16",
+      "E": "18"
+    },
+    "correct": "C",
+    "explanation": "Bilangan kedua selalu 3 kali bilangan pertama (2×3=6, 3×3=9, 4×3=12). Jadi untuk 5 adalah 5 × 3 = 15.",
+    "difficulty": 2
+  },
+  {
+    "bank_id": 7,
+    "set_no": 1,
+    "no": 2,
+    "prompt": "Dalam lomba lari, Adi berada di urutan ke-4 dari depan dan ke-6 dari belakang. Ada berapa anak yang ikut lomba lari?",
+    "options": {
+      "A": "8 anak",
+      "B": "9 anak",
+      "C": "10 anak",
+      "D": "11 anak",
+      "E": "12 anak"
+    },
+    "correct": "B",
+    "explanation": "Adi terhitung dua kali jika kita langsung menjumlahkan 4 + 6. Jadi banyak peserta = 4 + 6 − 1 = 9 anak.",
+    "difficulty": 2
+  },
+  {
+    "bank_id": 12,
+    "set_no": 1,
+    "no": 1,
+    "prompt": "Seekor siput memanjat tiang setinggi 10 meter. Setiap siang ia naik 3 meter, lalu malamnya melorot 1 meter. Pada hari ke berapa siput sampai di puncak?",
+    "options": {
+      "A": "3 hari",
+      "B": "4 hari",
+      "C": "5 hari",
+      "D": "6 hari",
+      "E": "7 hari"
+    },
+    "correct": "C",
+    "explanation": "Setiap hari penuh siput naik 3 − 1 = 2 meter. Setelah 4 hari siput ada di 8 meter. Pada siang hari ke-5 siput naik 3 meter dan langsung melewati puncak 10 meter (8 + 3 = 11).",
+    "difficulty": 3
+  },
+  {
+    "bank_id": 12,
+    "set_no": 1,
+    "no": 2,
+    "prompt": "Di sebuah halaman ada beberapa ayam dan kambing. Jumlah seluruh kepala ada 6 dan jumlah seluruh kaki ada 16. Ada berapa ekor kambing?",
+    "options": {
+      "A": "1 ekor",
+      "B": "2 ekor",
+      "C": "3 ekor",
+      "D": "4 ekor",
+      "E": "5 ekor"
+    },
+    "correct": "B",
+    "explanation": "Jika semua 6 hewan adalah ayam, kakinya 6 × 2 = 12. Sisa kaki = 16 − 12 = 4. Tiap kambing menambah 2 kaki, jadi ada 4 ÷ 2 = 2 ekor kambing (dan 4 ayam).",
+    "difficulty": 3
+  },
+  {
+    "bank_id": 13,
+    "set_no": 1,
+    "no": 1,
+    "prompt": "Dua persegi identik masing-masing bersisi 5 cm ditempelkan bersebelahan membentuk persegi panjang. Keliling persegi panjang baru adalah ...",
+    "options": {
+      "A": "20 cm",
+      "B": "25 cm",
+      "C": "30 cm",
+      "D": "35 cm",
+      "E": "40 cm"
+    },
+    "correct": "C",
+    "explanation": "Panjang gabungan = 5 + 5 = 10 cm dan lebarnya tetap 5 cm. Keliling = 2 × (10 + 5) = 30 cm.",
+    "difficulty": 3
+  },
+  {
+    "bank_id": 17,
+    "set_no": 1,
+    "no": 1,
+    "prompt": "Budi punya sejumlah permen. Ia memberi separuhnya kepada Cici, lalu memberi 2 permen kepada Edo. Kini permen Budi tersisa 5 buah. Berapa permen Budi mula-mula?",
+    "options": {
+      "A": "10 buah",
+      "B": "12 buah",
+      "C": "14 buah",
+      "D": "16 buah",
+      "E": "18 buah"
+    },
+    "correct": "C",
+    "explanation": "Kerjakan mundur: sebelum memberi 2 permen ke Edo, Budi punya 5 + 2 = 7 permen. Karena 7 adalah separuh dari mula-mula, mula-mula = 2 × 7 = 14 buah.",
+    "difficulty": 2
+  }
+]
