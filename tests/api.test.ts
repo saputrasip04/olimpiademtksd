@@ -157,6 +157,10 @@ describe("API Backend Fase 4 & Privasi Data Anak", () => {
     expect(bank2Best.best_score).toBe(1);
     expect(bank2Best.tries).toBe(1);
 
+    const banksForChild = await apiCall(`/api/banks?child_id=${childId}`, {}, tokenA);
+    const bank2Catalog = banksForChild.json.banks.find((b: { id: number }) => b.id === 2);
+    expect(bank2Catalog.best_by_shift["1"]).toBe(1);
+
     // 6. Rencana belajar mingguan
     const savePlan = await apiCall(
       `/api/children/${childId}/plan`,

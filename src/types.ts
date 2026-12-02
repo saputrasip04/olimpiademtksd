@@ -50,6 +50,7 @@ export interface CuratedQuestionInput {
 
 export interface LocalAttempt {
   b: number;
+  sh?: number;
   s: number;
   t: string;
   d: number;

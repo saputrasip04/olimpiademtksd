@@ -7,9 +7,13 @@ import {
   esc,
   getActiveChildId,
   getAttempts,
+  getBankScore,
+  getBankWrong,
   getProg,
   getSettings,
   getWrong,
+  saveBankScore,
+  saveBankWrong,
   setActiveChildId,
   setAttempts,
   setProg,
@@ -28,14 +32,14 @@ interface SessionState {
   sh: number;
   qs: BuiltQuestion[];
   i: number;
-  n: number;
-  c: number | null;
   retry: boolean;
-  wrongItems: BuiltQuestion[];
-  chosenList: Array<number | null>;
+  draftList: Array<number | null>;
+  lockedList: Array<number | null>;
   startedAt: number;
   attemptId: string | null;
 }
+
+const BANKS_PER_TOPIC = 5;
 
 const curatedByBank = new Map<number, CuratedQuestionInput[]>();
 for (const item of curatedData as CuratedQuestionInput[]) {
@@ -141,8 +145,14 @@ async function syncCloudContext(): Promise<void> {
       const bRes = await api.getBanks(activeChildId);
       cloudBestScores = {};
       for (const b of bRes.banks) {
+        const bi = b.id - 1;
         if (b.best_score !== null) {
-          cloudBestScores[String(b.id - 1)] = b.best_score;
+          cloudBestScores[String(bi)] = b.best_score;
+        }
+        if (b.best_by_shift) {
+          for (const [shKey, sc] of Object.entries(b.best_by_shift)) {
+            cloudBestScores[`${bi}:${shKey}`] = sc;
+          }
         }
       }
     }
@@ -177,10 +187,17 @@ function home(): void {
   const themeText =
     settings.theme === "dark" ? "Gelap" : settings.theme === "light" ? "Terang" : "Otomatis";
 
-  let recBank = -1;
+  let recTopic = -1;
   for (let i = 0; i < TT.length; i++) {
-    if ((prog[String(i)] || 0) < 20) {
-      recBank = i;
+    let allDone = true;
+    for (let sh = 0; sh < BANKS_PER_TOPIC; sh++) {
+      if ((getBankScore(prog, i, sh) || 0) < 20) {
+        allDone = false;
+        break;
+      }
+    }
+    if (!allDone) {
+      recTopic = i;
       break;
     }
   }
@@ -188,36 +205,58 @@ function home(): void {
   const stageHtml = ST.map(stage => {
     const itemsHtml = stage.banks
       .map(bi => {
-        const best = prog[String(bi)];
-        const hasBest = typeof best === "number";
-        const completed = hasBest && best >= 20;
-        const isRec = bi === recBank;
-        const wrongList = Array.isArray(wrong[String(bi)]) ? wrong[String(bi)] : [];
+        let doneCount = 0;
+        let topicBest = 0;
+        let hasAny = false;
+        const subBtnsHtml = Array.from({ length: BANKS_PER_TOPIC }, (_, sh) => {
+          const sc = getBankScore(prog, bi, sh);
+          const hasSc = typeof sc === "number";
+          if (hasSc) {
+            hasAny = true;
+            topicBest = Math.max(topicBest, sc);
+            if (sc >= 20) doneCount += 1;
+          }
+          const isDone = hasSc && sc >= 20;
+          return `
+            <button class="sub-bank-btn ${isDone ? "done" : ""}" type="button" data-action="start" data-bi="${bi}" data-sh="${sh}">
+              <span class="sub-bank-title">Bank ${sh + 1}</span>
+              <span class="sub-bank-score">${hasSc ? `${sc}/25${isDone ? " ✓" : ""}` : "Belum"}</span>
+            </button>
+          `;
+        }).join("");
+
+        const wrongBtnsHtml = Array.from({ length: BANKS_PER_TOPIC }, (_, sh) => {
+          const wList = getBankWrong(wrong, bi, sh);
+          if (wList.length === 0) return "";
+          return `
+            <button class="btn-small" type="button" data-action="retry-wrong" data-bi="${bi}" data-sh="${sh}">
+              Ulangi Bank ${sh + 1} (${wList.length})
+            </button>
+          `;
+        }).join("");
+
+        const completedAll = doneCount === BANKS_PER_TOPIC;
+        const isRec = bi === recTopic;
         const hasCurated = (curatedByBank.get(bi + 1) || []).length > 0;
 
         return `
           <div class="bank-item ${isRec ? "recommended" : ""}">
-            <button class="bank-main" type="button" data-action="start" data-bi="${bi}">
+            <div class="bank-head">
               <span class="bank-no">${bi + 1}</span>
               <div class="bank-info">
                 <div class="bank-name">${esc(TT[bi])}</div>
                 <div class="bank-meta">
-                  ${completed ? '<span class="badge ok">Selesai ✓</span>' : ""}
+                  <span class="badge ${completedAll ? "ok" : ""}">${doneCount}/${BANKS_PER_TOPIC} Bank ✓</span>
                   ${isRec ? '<span class="badge rec">Disarankan</span>' : ""}
                   ${hasCurated ? '<span class="badge">+ Soal Kurasi</span>' : ""}
                 </div>
               </div>
-              <div class="bank-score ${hasBest ? "" : "empty"}">
-                ${hasBest ? `${best}/25` : "Belum dicoba"}
+              <div class="bank-score ${hasAny ? "" : "empty"}">
+                ${hasAny ? `Terbaik ${topicBest}/25` : "Belum dicoba"}
               </div>
-            </button>
-            ${wrongList.length > 0 ? `
-              <div class="bank-actions">
-                <button class="btn-small" type="button" data-action="retry-wrong" data-bi="${bi}">
-                  Ulangi yang salah (${wrongList.length})
-                </button>
-              </div>
-            ` : ""}
+            </div>
+            <div class="sub-banks">${subBtnsHtml}</div>
+            ${wrongBtnsHtml ? `<div class="bank-actions">${wrongBtnsHtml}</div>` : ""}
           </div>
         `;
       })
@@ -239,7 +278,7 @@ function home(): void {
       <h1>Latihan Olimpiade Matematika</h1>
       <p>
         ${activeChild ? `Profil aktif: <strong>${esc(activeChild.nickname)}</strong> (Kelas ${activeChild.grade}) • ` : ""}
-        20 bank soal • 15–20 menit per hari
+        20 topik × 5 bank soal (100 bank) • 15–20 menit per hari
       </p>
       <div class="toolbar">
         <button class="btn-small" type="button" id="btn-theme">Tema: ${themeText}</button>
@@ -275,10 +314,10 @@ function home(): void {
   noticeMsg = "";
 
   app.querySelectorAll<HTMLButtonElement>('[data-action="start"]').forEach(btn => {
-    btn.onclick = () => start(Number(btn.dataset.bi), 0);
+    btn.onclick = () => start(Number(btn.dataset.bi), Number(btn.dataset.sh || 0));
   });
   app.querySelectorAll<HTMLButtonElement>('[data-action="retry-wrong"]').forEach(btn => {
-    btn.onclick = () => startWrong(Number(btn.dataset.bi));
+    btn.onclick = () => startWrong(Number(btn.dataset.bi), Number(btn.dataset.sh || 0));
   });
   document.getElementById("btn-theme")!.onclick = () => {
     const order: Array<"auto" | "light" | "dark"> = ["auto", "light", "dark"];
@@ -357,11 +396,9 @@ async function start(bi: number, sh = 0): Promise<void> {
     sh,
     qs,
     i: 0,
-    n: 0,
-    c: null,
     retry: false,
-    wrongItems: [],
-    chosenList: new Array(qs.length).fill(null),
+    draftList: new Array(qs.length).fill(null),
+    lockedList: new Array(qs.length).fill(null),
     startedAt: Date.now(),
     attemptId: null
   };
@@ -385,10 +422,9 @@ async function start(bi: number, sh = 0): Promise<void> {
   quiz();
 }
 
-async function startWrong(bi: number): Promise<void> {
+async function startWrong(bi: number, sh = 0): Promise<void> {
   stopTimer();
-  const wrong = getWrong();
-  const list = Array.isArray(wrong[String(bi)]) ? wrong[String(bi)] : [];
+  const list = getBankWrong(getWrong(), bi, sh);
   if (list.length === 0) {
     home();
     return;
@@ -396,14 +432,12 @@ async function startWrong(bi: number): Promise<void> {
 
   S = {
     bi,
-    sh: 0,
+    sh,
     qs: list,
     i: 0,
-    n: 0,
-    c: null,
     retry: true,
-    wrongItems: [],
-    chosenList: new Array(list.length).fill(null),
+    draftList: new Array(list.length).fill(null),
+    lockedList: new Array(list.length).fill(null),
     startedAt: Date.now(),
     attemptId: null
   };
@@ -413,7 +447,7 @@ async function startWrong(bi: number): Promise<void> {
       const created = await api.startAttempt({
         child_id: activeChildId,
         bank_id: bi + 1,
-        seed_shift: 0,
+        seed_shift: sh,
         mode: "retry",
         total_questions: list.length
       });
@@ -443,7 +477,11 @@ function quiz(): void {
   const app = document.getElementById("app")!;
   const q = S.qs[S.i];
   const total = S.qs.length;
-  const pct = Math.round(((S.i + (S.c !== null ? 1 : 0)) / total) * 100);
+  const draft = S.draftList[S.i];
+  const locked = S.lockedList[S.i];
+  const isLocked = locked !== null;
+  const answeredCount = S.lockedList.filter(x => x !== null).length;
+  const pct = Math.round((answeredCount / total) * 100);
   const settings = getSettings();
   const elapsed = Math.max(0, Math.floor((Date.now() - S.startedAt) / 1000));
   const letters = ["A", "B", "C", "D", "E"];
@@ -451,12 +489,14 @@ function quiz(): void {
   const optsHtml = q.o
     .map((optText, idx) => {
       let cls = "opt-btn";
-      if (S!.c !== null) {
+      if (isLocked) {
         if (idx === q.a) cls += " correct";
-        else if (idx === S!.c) cls += " wrong";
+        else if (idx === locked) cls += " wrong";
+      } else if (draft === idx) {
+        cls += " selected";
       }
       return `
-        <button class="${cls}" type="button" data-idx="${idx}" ${S!.c !== null ? "disabled" : ""}>
+        <button class="${cls}" type="button" data-idx="${idx}" ${isLocked ? "disabled" : ""}>
           <span class="opt-letter">${letters[idx]}</span>
           <span class="opt-val">${esc(optText)}</span>
         </button>
@@ -465,8 +505,8 @@ function quiz(): void {
     .join("");
 
   let feedbackHtml = "";
-  if (S.c !== null) {
-    const isRight = S.c === q.a;
+  if (isLocked) {
+    const isRight = locked === q.a;
     feedbackHtml = `
       <div class="feedback-box ${isRight ? "ok" : "bad"}">
         <div class="feedback-status">
@@ -474,18 +514,27 @@ function quiz(): void {
         </div>
         <p class="feedback-exp">${esc(q.ex)}</p>
       </div>
-      <div class="next-wrap">
-        <button class="btn-primary" type="button" id="btn-next">
-          ${S.i + 1 < total ? "Lanjut" : "Lihat Hasil"}
-        </button>
-      </div>
     `;
   }
+
+  const navHtml = `
+    <div class="quiz-nav">
+      <button class="btn-secondary nav-btn" type="button" id="btn-prev" ${S.i === 0 ? "disabled" : ""}>← Kembali</button>
+      ${!isLocked ? `
+        <button class="btn-primary nav-confirm" type="button" id="btn-confirm" ${draft === null ? "disabled" : ""}>
+          Yakin Jawab
+        </button>
+      ` : ""}
+      <button class="${isLocked ? "btn-primary" : "btn-secondary"} nav-btn" type="button" id="btn-next">
+        ${S.i + 1 < total ? "Lanjut →" : "Lihat Hasil"}
+      </button>
+    </div>
+  `;
 
   app.innerHTML = `
     <div class="quiz-top">
       <div class="quiz-meta">
-        ${S.retry ? `Ulangi salah ${S.i + 1}/${total}` : `Soal ${S.i + 1}/${total}`}
+        ${S.retry ? `Ulangi salah ${S.i + 1}/${total}` : `Soal ${S.i + 1}/${total}`} • Terjawab ${answeredCount}/${total}
       </div>
       <div class="quiz-right">
         ${settings.timer ? `<span id="quiz-timer" class="timer-pill">${formatClock(elapsed)}</span>` : ""}
@@ -501,12 +550,13 @@ function quiz(): void {
     <article class="card quiz-card">
       <div class="quiz-grid">
         <div class="q-panel">
-          <div class="q-bank-label">Bank ${S.bi + 1}: ${esc(TT[S.bi])}</div>
+          <div class="q-bank-label">${S.bi + 1}. ${esc(TT[S.bi])} — Bank ${S.sh + 1}</div>
           <p class="q-text">${esc(q.q)}</p>
           ${q.svg ? `<div class="q-svg-wrap">${q.svg}</div>` : ""}
         </div>
         <div class="opts-panel">
           <div class="options">${optsHtml}</div>
+          ${navHtml}
         </div>
         ${feedbackHtml ? `<div class="fb-panel">${feedbackHtml}</div>` : ""}
       </div>
@@ -518,17 +568,29 @@ function quiz(): void {
   app.querySelectorAll<HTMLButtonElement>(".opt-btn").forEach(btn => {
     btn.onclick = () => pick(Number(btn.dataset.idx));
   });
-  const nextBtn = document.getElementById("btn-next");
-  if (nextBtn) nextBtn.onclick = next;
+  document.getElementById("btn-prev")!.onclick = prev;
+  const confirmBtn = document.getElementById("btn-confirm");
+  if (confirmBtn) confirmBtn.onclick = confirmPick;
+  document.getElementById("btn-next")!.onclick = next;
 }
 
 function pick(i: number): void {
-  if (!S || S.c !== null) return;
-  S.c = i;
-  S.chosenList[S.i] = i;
-  const cur = S.qs[S.i];
-  if (i === cur.a) S.n += 1;
-  else S.wrongItems.push(cur);
+  if (!S || S.lockedList[S.i] !== null) return;
+  S.draftList[S.i] = i;
+  quiz();
+}
+
+function confirmPick(): void {
+  if (!S || S.lockedList[S.i] !== null) return;
+  const draft = S.draftList[S.i];
+  if (draft === null) return;
+  S.lockedList[S.i] = draft;
+  quiz();
+}
+
+function prev(): void {
+  if (!S || S.i <= 0) return;
+  S.i -= 1;
   quiz();
 }
 
@@ -536,7 +598,6 @@ function next(): void {
   if (!S) return home();
   if (S.i + 1 < S.qs.length) {
     S.i += 1;
-    S.c = null;
     quiz();
   } else {
     void res();
@@ -548,25 +609,28 @@ async function res(): Promise<void> {
   stopTimer();
 
   const total = S.qs.length;
-  const score = S.n;
+  let score = 0;
+  const wrongItems: BuiltQuestion[] = [];
+  S.qs.forEach((q, idx) => {
+    if (S!.lockedList[idx] === q.a) {
+      score += 1;
+    } else {
+      wrongItems.push(q);
+    }
+  });
+
   const durationSec = Math.max(1, Math.round((Date.now() - S.startedAt) / 1000));
   const settings = getSettings();
   const letters = ["A", "B", "C", "D", "E"];
 
   if (!S.retry) {
-    const prog = getProg();
-    const key = String(S.bi);
-    prog[key] = Math.max(prog[key] || 0, score);
-    setProg(prog);
+    saveBankScore(S.bi, S.sh, score);
 
     const attempts = getAttempts();
-    attempts.push({ b: S.bi, s: score, t: new Date().toISOString(), d: durationSec });
+    attempts.push({ b: S.bi, sh: S.sh, s: score, t: new Date().toISOString(), d: durationSec });
     setAttempts(attempts);
 
-    const wrong = getWrong();
-    if (S.wrongItems.length > 0) wrong[key] = S.wrongItems;
-    else delete wrong[key];
-    setWrong(wrong);
+    saveBankWrong(S.bi, S.sh, wrongItems);
   }
 
   // Kirim snapshot jawaban ke backend Fase 4 bila aktif
@@ -580,7 +644,7 @@ async function res(): Promise<void> {
           letters.forEach((l, j) => {
             optsObj[l] = q.o[j];
           });
-          const chosenIdx = S!.chosenList[idx];
+          const chosenIdx = S!.lockedList[idx];
           return {
             no: idx + 1,
             question_id: q.questionId ?? null,
@@ -594,6 +658,7 @@ async function res(): Promise<void> {
       });
       if (!S.retry) {
         cloudBestScores[String(S.bi)] = Math.max(cloudBestScores[String(S.bi)] || 0, score);
+        cloudBestScores[`${S.bi}:${S.sh}`] = Math.max(cloudBestScores[`${S.bi}:${S.sh}`] || 0, score);
       }
     } catch {
       // Tetap tampilkan hasil dari penyimpanan lokal
@@ -607,11 +672,11 @@ async function res(): Promise<void> {
   else if (ratio >= 0.6) msg = "Bagus! Yuk ulangi yang salah supaya makin mahir.";
 
   const wrongReviewHtml =
-    S.wrongItems.length > 0
+    wrongItems.length > 0
       ? `
         <section class="wrong-review">
-          <h3>Soal yang perlu diulang (${S.wrongItems.length}):</h3>
-          ${S.wrongItems
+          <h3>Soal yang perlu diulang (${wrongItems.length}):</h3>
+          ${wrongItems
             .map(
               item => `
             <div class="wrong-item">
@@ -627,16 +692,17 @@ async function res(): Promise<void> {
       : "";
 
   const bi = S.bi;
-  const nextShift = S.sh + 1;
+  const curShift = S.sh;
+  const nextShift = S.sh + 1 < BANKS_PER_TOPIC ? S.sh + 1 : 0;
   const retryMode = S.retry;
-  const wrongCount = S.wrongItems.length;
+  const wrongCount = wrongItems.length;
 
   const app = document.getElementById("app")!;
   app.innerHTML = `
     <section class="card res-card">
       <div class="res-grid ${wrongCount > 0 ? "has-wrong" : ""}">
         <div class="res-summary">
-          <div>Bank ${bi + 1}: ${esc(TT[bi])}</div>
+          <div>${bi + 1}. ${esc(TT[bi])} — Bank ${curShift + 1}</div>
           <div class="res-score">${score}/${total}</div>
           <div class="res-msg">${esc(msg)}</div>
           <p class="res-sub">
@@ -646,7 +712,7 @@ async function res(): Promise<void> {
 
           <div class="res-actions">
             ${!retryMode && wrongCount > 0 ? `<button class="btn-primary" type="button" id="btn-retry-wrong">Ulangi yang salah (${wrongCount})</button>` : ""}
-            <button class="${!retryMode && wrongCount > 0 ? "btn-secondary" : "btn-primary"}" type="button" id="btn-new-set">Latihan soal baru</button>
+            <button class="${!retryMode && wrongCount > 0 ? "btn-secondary" : "btn-primary"}" type="button" id="btn-new-set">Lanjut ke Bank ${nextShift + 1}</button>
             <button class="btn-secondary" type="button" id="btn-back-home">Kembali</button>
           </div>
         </div>
@@ -657,7 +723,7 @@ async function res(): Promise<void> {
   `;
 
   const retryBtn = document.getElementById("btn-retry-wrong");
-  if (retryBtn) retryBtn.onclick = () => startWrong(bi);
+  if (retryBtn) retryBtn.onclick = () => startWrong(bi, curShift);
   document.getElementById("btn-new-set")!.onclick = () => start(bi, nextShift);
   document.getElementById("btn-back-home")!.onclick = home;
 }

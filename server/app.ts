@@ -151,6 +151,7 @@ export function createServerApp(db: DbAdapter, staticDir = path.resolve("dist"))
 
         const childId = url.searchParams.get("child_id");
         const bestMap = new Map<number, { best_score: number; tries: number }>();
+        const shiftMap = new Map<number, Record<string, number>>();
 
         if (childId) {
           const auth = getAuthUserId(req);
@@ -171,6 +172,20 @@ export function createServerApp(db: DbAdapter, staticDir = path.resolve("dist"))
               tries: Number(row.tries)
             });
           }
+
+          const shiftRows = await db.query(
+            `SELECT bank_id, seed_shift, MAX(score) AS best_score
+             FROM attempts
+             WHERE child_id = $1 AND finished_at IS NOT NULL AND mode <> 'retry'
+             GROUP BY bank_id, seed_shift`,
+            [childId]
+          );
+          for (const row of shiftRows) {
+            const bid = Number(row.bank_id);
+            const map = shiftMap.get(bid) || {};
+            map[String(row.seed_shift)] = Number(row.best_score);
+            shiftMap.set(bid, map);
+          }
         }
 
         const result = banks.map(b => {
@@ -184,7 +199,8 @@ export function createServerApp(db: DbAdapter, staticDir = path.resolve("dist"))
             generator: b.generator ? String(b.generator) : null,
             curated_count: Number(b.curated_count || 0),
             best_score: bs ? bs.best_score : null,
-            tries: bs ? bs.tries : 0
+            tries: bs ? bs.tries : 0,
+            best_by_shift: shiftMap.get(id) || {}
           };
         });
         return sendJson(res, 200, { banks: result });

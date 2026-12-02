@@ -49,6 +49,7 @@ export const api = {
         curated_count: number;
         best_score: number | null;
         tries: number;
+        best_by_shift?: Record<string, number>;
       }>;
     }>(childId ? `/api/banks?child_id=${encodeURIComponent(childId)}` : "/api/banks"),
 

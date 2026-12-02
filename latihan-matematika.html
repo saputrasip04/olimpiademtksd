@@ -245,14 +245,14 @@
     .bank-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
 
     .bank-item {
       background: var(--card);
       border: 2px solid var(--border);
       border-radius: 16px;
-      padding: 12px;
+      padding: 14px;
       box-shadow: var(--shadow);
     }
 
@@ -260,17 +260,12 @@
       border-color: var(--primary);
     }
 
-    .bank-main {
+    .bank-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      width: 100%;
-      border: none;
-      background: transparent;
-      padding: 4px;
-      text-align: left;
-      min-height: 54px;
+      margin-bottom: 10px;
     }
 
     .bank-no {
@@ -306,6 +301,52 @@
       align-items: center;
     }
 
+    .sub-banks {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+      gap: 8px;
+    }
+
+    .sub-bank-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 54px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      text-align: center;
+    }
+
+    .sub-bank-btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .sub-bank-btn.done {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .sub-bank-title {
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .sub-bank-score {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .sub-bank-btn.done .sub-bank-score {
+      color: var(--ok-text);
+    }
+
     .badge {
       display: inline-block;
       font-size: 12px;
@@ -330,7 +371,7 @@
     }
 
     .bank-score {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       white-space: nowrap;
       text-align: right;
@@ -343,11 +384,13 @@
     }
 
     .bank-actions {
-      margin-top: 8px;
+      margin-top: 10px;
       padding-top: 8px;
       border-top: 1px dashed var(--border);
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
+      gap: 8px;
     }
 
     .quiz-top {
@@ -464,6 +507,18 @@
       word-break: break-word;
     }
 
+    .opt-btn.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .opt-btn.selected .opt-letter {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
     .opt-btn.correct {
       background: var(--ok-bg);
       border-color: var(--ok-border);
@@ -486,6 +541,32 @@
       background: var(--bad-border);
       border-color: var(--bad-border);
       color: #ffffff;
+    }
+
+    .quiz-nav {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: stretch;
+    }
+
+    .quiz-nav .nav-btn {
+      flex: 1;
+      min-height: 50px;
+      padding: 10px 12px;
+      font-size: 16px;
+    }
+
+    .quiz-nav .nav-confirm {
+      flex: 1.35;
+      min-height: 50px;
+      padding: 10px 14px;
+      font-size: 17px;
+    }
+
+    .quiz-nav button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .feedback-box {
@@ -625,8 +706,12 @@
 
       .bank-list {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
         gap: 12px;
+      }
+
+      .sub-banks {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
       }
 
       .quiz-grid {
@@ -743,6 +828,17 @@
         min-height: 44px;
         font-size: 16px;
         padding: 8px 14px;
+      }
+
+      .quiz-nav {
+        margin-top: 8px;
+      }
+
+      .quiz-nav .nav-btn,
+      .quiz-nav .nav-confirm {
+        min-height: 42px;
+        font-size: 15px;
+        padding: 6px 10px;
       }
     }
 
@@ -2055,6 +2151,46 @@
       input.click();
     }
 
+    const BANKS_PER_TOPIC = 5;
+
+    function getBankScore(prog, bi, sh) {
+      const k = `${bi}:${sh}`;
+      if (typeof prog[k] === "number") return prog[k];
+      if (sh === 0 && typeof prog[String(bi)] === "number") return prog[String(bi)];
+      return undefined;
+    }
+
+    function saveBankScore(bi, sh, score) {
+      const prog = lsGet("prog", {});
+      const k = `${bi}:${sh}`;
+      prog[k] = Math.max(prog[k] || 0, score);
+      let maxTopic = prog[String(bi)] || 0;
+      for (let s = 0; s < BANKS_PER_TOPIC; s++) {
+        const v = getBankScore(prog, bi, s);
+        if (typeof v === "number") maxTopic = Math.max(maxTopic, v);
+      }
+      prog[String(bi)] = maxTopic;
+      lsSet("prog", prog);
+    }
+
+    function getBankWrong(wrong, bi, sh) {
+      const k = `${bi}:${sh}`;
+      if (Array.isArray(wrong[k])) return wrong[k];
+      if (sh === 0 && Array.isArray(wrong[String(bi)])) return wrong[String(bi)];
+      return [];
+    }
+
+    function saveBankWrong(bi, sh, items) {
+      const wrong = lsGet("wrong", {});
+      const k = `${bi}:${sh}`;
+      if (items.length > 0) wrong[k] = items;
+      else {
+        delete wrong[k];
+        if (sh === 0) delete wrong[String(bi)];
+      }
+      lsSet("wrong", wrong);
+    }
+
     function home() {
       stopTimer();
       S = null;
@@ -2071,45 +2207,74 @@
           ? "Terang"
           : "Otomatis";
 
-      // Cari bank pertama yang belum mencapai target 20/25 sebagai rekomendasi
-      let recBank = -1;
+      let recTopic = -1;
       for (let i = 0; i < TT.length; i++) {
-        if ((prog[String(i)] || 0) < 20) {
-          recBank = i;
+        let allDone = true;
+        for (let sh = 0; sh < BANKS_PER_TOPIC; sh++) {
+          if ((getBankScore(prog, i, sh) || 0) < 20) {
+            allDone = false;
+            break;
+          }
+        }
+        if (!allDone) {
+          recTopic = i;
           break;
         }
       }
 
       const stageHtml = ST.map(stage => {
         const itemsHtml = stage.banks.map(bi => {
-          const best = prog[String(bi)];
-          const hasBest = typeof best === "number";
-          const completed = hasBest && best >= 20;
-          const isRec = bi === recBank;
-          const wrongList = Array.isArray(wrong[String(bi)]) ? wrong[String(bi)] : [];
+          let doneCount = 0;
+          let topicBest = 0;
+          let hasAny = false;
+
+          const subBtnsHtml = Array.from({ length: BANKS_PER_TOPIC }, (_, sh) => {
+            const sc = getBankScore(prog, bi, sh);
+            const hasSc = typeof sc === "number";
+            if (hasSc) {
+              hasAny = true;
+              topicBest = Math.max(topicBest, sc);
+              if (sc >= 20) doneCount += 1;
+            }
+            const isDone = hasSc && sc >= 20;
+            return `
+              <button class="sub-bank-btn ${isDone ? "done" : ""}" type="button" onclick="start(${bi}, ${sh})">
+                <span class="sub-bank-title">Bank ${sh + 1}</span>
+                <span class="sub-bank-score">${hasSc ? `${sc}/25${isDone ? " ✓" : ""}` : "Belum"}</span>
+              </button>
+            `;
+          }).join("");
+
+          const wrongBtnsHtml = Array.from({ length: BANKS_PER_TOPIC }, (_, sh) => {
+            const wList = getBankWrong(wrong, bi, sh);
+            if (wList.length === 0) return "";
+            return `
+              <button class="btn-small" type="button" onclick="startWrong(${bi}, ${sh})">
+                Ulangi Bank ${sh + 1} (${wList.length})
+              </button>
+            `;
+          }).join("");
+
+          const completedAll = doneCount === BANKS_PER_TOPIC;
+          const isRec = bi === recTopic;
 
           return `
             <div class="bank-item ${isRec ? "recommended" : ""}">
-              <button class="bank-main" type="button" onclick="start(${bi}, 0)">
+              <div class="bank-head">
                 <span class="bank-no">${bi + 1}</span>
                 <div class="bank-info">
                   <div class="bank-name">${esc(TT[bi])}</div>
                   <div class="bank-meta">
-                    ${completed ? '<span class="badge ok">Selesai ✓</span>' : ""}
+                    <span class="badge ${completedAll ? "ok" : ""}">${doneCount}/${BANKS_PER_TOPIC} Bank ✓</span>
                     ${isRec ? '<span class="badge rec">Disarankan</span>' : ""}
                   </div>
                 </div>
-                <div class="bank-score ${hasBest ? "" : "empty"}">
-                  ${hasBest ? `${best}/25` : "Belum dicoba"}
+                <div class="bank-score ${hasAny ? "" : "empty"}">
+                  ${hasAny ? `Terbaik ${topicBest}/25` : "Belum dicoba"}
                 </div>
-              </button>
-              ${wrongList.length > 0 ? `
-                <div class="bank-actions">
-                  <button class="btn-small" type="button" onclick="startWrong(${bi})">
-                    Ulangi yang salah (${wrongList.length})
-                  </button>
-                </div>
-              ` : ""}
+              </div>
+              <div class="sub-banks">${subBtnsHtml}</div>
+              ${wrongBtnsHtml ? `<div class="bank-actions">${wrongBtnsHtml}</div>` : ""}
             </div>
           `;
         }).join("");
@@ -2128,7 +2293,7 @@
       app.innerHTML = `
         <header class="card hero">
           <h1>Latihan Olimpiade Matematika</h1>
-          <p>Kelas 2 menuju kelas 3 • 20 bank soal • 15–20 menit per hari</p>
+          <p>Kelas 2 menuju kelas 3 • 20 topik × 5 bank soal (100 bank) • 15–20 menit per hari</p>
           <div class="toolbar">
             <button class="btn-small" type="button" onclick="toggleTheme()">Tema: ${themeText}</button>
             <button class="btn-small" type="button" onclick="toggleTimer()">Timer: ${settings.timer ? "Nyala" : "Mati"}</button>
@@ -2168,33 +2333,30 @@
         sh,
         qs,
         i: 0,
-        n: 0,
-        c: null,
         retry: false,
-        wrongItems: [],
+        draftList: new Array(qs.length).fill(null),
+        lockedList: new Array(qs.length).fill(null),
         startedAt: Date.now()
       };
       startSessionTimer();
       quiz();
     }
 
-    function startWrong(bi) {
+    function startWrong(bi, sh = 0) {
       stopTimer();
-      const wrong = lsGet("wrong", {});
-      const list = Array.isArray(wrong[String(bi)]) ? wrong[String(bi)] : [];
+      const list = getBankWrong(lsGet("wrong", {}), bi, sh);
       if (list.length === 0) {
         home();
         return;
       }
       S = {
         bi,
-        sh: 0,
+        sh,
         qs: list.map(item => ({ q: item.q, o: item.o, a: item.a, ex: item.ex })),
         i: 0,
-        n: 0,
-        c: null,
         retry: true,
-        wrongItems: [],
+        draftList: new Array(list.length).fill(null),
+        lockedList: new Array(list.length).fill(null),
         startedAt: Date.now()
       };
       startSessionTimer();
@@ -2217,23 +2379,29 @@
       const app = document.getElementById("app");
       const q = S.qs[S.i];
       const total = S.qs.length;
-      const pct = Math.round(((S.i + (S.c !== null ? 1 : 0)) / total) * 100);
+      const draft = S.draftList[S.i];
+      const locked = S.lockedList[S.i];
+      const isLocked = locked !== null;
+      const answeredCount = S.lockedList.filter(x => x !== null).length;
+      const pct = Math.round((answeredCount / total) * 100);
       const settings = lsGet("settings", defaultSettings());
       const elapsed = Math.max(0, Math.floor((Date.now() - S.startedAt) / 1000));
       const letters = ["A", "B", "C", "D", "E"];
 
       const optsHtml = q.o.map((optText, idx) => {
         let cls = "opt-btn";
-        if (S.c !== null) {
+        if (isLocked) {
           if (idx === q.a) cls += " correct";
-          else if (idx === S.c) cls += " wrong";
+          else if (idx === locked) cls += " wrong";
+        } else if (draft === idx) {
+          cls += " selected";
         }
         return `
           <button
             class="${cls}"
             type="button"
             onclick="pick(${idx})"
-            ${S.c !== null ? "disabled" : ""}
+            ${isLocked ? "disabled" : ""}
           >
             <span class="opt-letter">${letters[idx]}</span>
             <span class="opt-val">${esc(optText)}</span>
@@ -2242,8 +2410,8 @@
       }).join("");
 
       let feedbackHtml = "";
-      if (S.c !== null) {
-        const isRight = S.c === q.a;
+      if (isLocked) {
+        const isRight = locked === q.a;
         feedbackHtml = `
           <div class="feedback-box ${isRight ? "ok" : "bad"}">
             <div class="feedback-status">
@@ -2251,18 +2419,27 @@
             </div>
             <p class="feedback-exp">${esc(q.ex)}</p>
           </div>
-          <div class="next-wrap">
-            <button class="btn-primary" type="button" onclick="next()">
-              ${S.i + 1 < total ? "Lanjut" : "Lihat Hasil"}
-            </button>
-          </div>
         `;
       }
+
+      const navHtml = `
+        <div class="quiz-nav">
+          <button class="btn-secondary nav-btn" type="button" onclick="prev()" ${S.i === 0 ? "disabled" : ""}>← Kembali</button>
+          ${!isLocked ? `
+            <button class="btn-primary nav-confirm" type="button" onclick="confirmPick()" ${draft === null ? "disabled" : ""}>
+              Yakin Jawab
+            </button>
+          ` : ""}
+          <button class="${isLocked ? "btn-primary" : "btn-secondary"} nav-btn" type="button" onclick="next()">
+            ${S.i + 1 < total ? "Lanjut →" : "Lihat Hasil"}
+          </button>
+        </div>
+      `;
 
       app.innerHTML = `
         <div class="quiz-top">
           <div class="quiz-meta">
-            ${S.retry ? `Ulangi salah ${S.i + 1}/${total}` : `Soal ${S.i + 1}/${total}`}
+            ${S.retry ? `Ulangi salah ${S.i + 1}/${total}` : `Soal ${S.i + 1}/${total}`} • Terjawab ${answeredCount}/${total}
           </div>
           <div class="quiz-right">
             ${settings.timer ? `<span id="quiz-timer" class="timer-pill">${formatClock(elapsed)}</span>` : ""}
@@ -2278,11 +2455,12 @@
         <article class="card quiz-card">
           <div class="quiz-grid">
             <div class="q-panel">
-              <div class="q-bank-label">Bank ${S.bi + 1}: ${esc(TT[S.bi])}</div>
+              <div class="q-bank-label">${S.bi + 1}. ${esc(TT[S.bi])} — Bank ${S.sh + 1}</div>
               <p class="q-text">${esc(q.q)}</p>
             </div>
             <div class="opts-panel">
               <div class="options">${optsHtml}</div>
+              ${navHtml}
             </div>
             ${feedbackHtml ? `<div class="fb-panel">${feedbackHtml}</div>` : ""}
           </div>
@@ -2291,14 +2469,22 @@
     }
 
     function pick(i) {
-      if (!S || S.c !== null) return;
-      S.c = i;
-      const cur = S.qs[S.i];
-      if (i === cur.a) {
-        S.n += 1;
-      } else {
-        S.wrongItems.push(cur);
-      }
+      if (!S || S.lockedList[S.i] !== null) return;
+      S.draftList[S.i] = i;
+      quiz();
+    }
+
+    function confirmPick() {
+      if (!S || S.lockedList[S.i] !== null) return;
+      const draft = S.draftList[S.i];
+      if (draft === null) return;
+      S.lockedList[S.i] = draft;
+      quiz();
+    }
+
+    function prev() {
+      if (!S || S.i <= 0) return;
+      S.i -= 1;
       quiz();
     }
 
@@ -2306,7 +2492,6 @@
       if (!S) return home();
       if (S.i + 1 < S.qs.length) {
         S.i += 1;
-        S.c = null;
         quiz();
       } else {
         res();
@@ -2319,33 +2504,34 @@
 
       const app = document.getElementById("app");
       const total = S.qs.length;
-      const score = S.n;
+      let score = 0;
+      const wrongItems = [];
+      S.qs.forEach((q, idx) => {
+        if (S.lockedList[idx] === q.a) {
+          score += 1;
+        } else {
+          wrongItems.push(q);
+        }
+      });
+
       const durationSec = Math.max(1, Math.round((Date.now() - S.startedAt) / 1000));
       const settings = lsGet("settings", defaultSettings());
 
       if (!S.retry) {
-        const prog = lsGet("prog", {});
-        const key = String(S.bi);
-        prog[key] = Math.max(prog[key] || 0, score);
-        lsSet("prog", prog);
+        saveBankScore(S.bi, S.sh, score);
 
         const attempts = lsGet("attempts", []);
         const nextAttempts = Array.isArray(attempts) ? attempts : [];
         nextAttempts.push({
           b: S.bi,
+          sh: S.sh,
           s: score,
           t: new Date().toISOString(),
           d: durationSec
         });
         lsSet("attempts", nextAttempts.slice(-100));
 
-        const wrong = lsGet("wrong", {});
-        if (S.wrongItems.length > 0) {
-          wrong[key] = S.wrongItems;
-        } else {
-          delete wrong[key];
-        }
-        lsSet("wrong", wrong);
+        saveBankWrong(S.bi, S.sh, wrongItems);
       }
 
       const ratio = score / total;
@@ -2355,11 +2541,11 @@
       else if (ratio >= 0.6) msg = "Bagus! Yuk ulangi yang salah supaya makin mahir.";
 
       const letters = ["A", "B", "C", "D", "E"];
-      const wrongReviewHtml = S.wrongItems.length > 0
+      const wrongReviewHtml = wrongItems.length > 0
         ? `
           <section class="wrong-review">
-            <h3>Soal yang perlu diulang (${S.wrongItems.length}):</h3>
-            ${S.wrongItems.map(item => `
+            <h3>Soal yang perlu diulang (${wrongItems.length}):</h3>
+            ${wrongItems.map(item => `
               <div class="wrong-item">
                 <div class="wrong-q">${esc(item.q)}</div>
                 <div class="wrong-a">Jawaban benar: ${letters[item.a]}. ${esc(item.o[item.a])}</div>
@@ -2371,14 +2557,15 @@
         : "";
 
       const bi = S.bi;
-      const nextShift = S.sh + 1;
+      const curShift = S.sh;
+      const nextShift = S.sh + 1 < BANKS_PER_TOPIC ? S.sh + 1 : 0;
       const retryMode = S.retry;
 
       app.innerHTML = `
         <section class="card res-card">
-          <div class="res-grid ${S.wrongItems.length > 0 ? "has-wrong" : ""}">
+          <div class="res-grid ${wrongItems.length > 0 ? "has-wrong" : ""}">
             <div class="res-summary">
-              <div>Bank ${bi + 1}: ${esc(TT[bi])}</div>
+              <div>${bi + 1}. ${esc(TT[bi])} — Bank ${curShift + 1}</div>
               <div class="res-score">${score}/${total}</div>
               <div class="res-msg">${esc(msg)}</div>
               <p class="res-sub">
@@ -2387,13 +2574,13 @@
               </p>
 
               <div class="res-actions">
-                ${!retryMode && S.wrongItems.length > 0 ? `
-                  <button class="btn-primary" type="button" onclick="startWrong(${bi})">
-                    Ulangi yang salah (${S.wrongItems.length})
+                ${!retryMode && wrongItems.length > 0 ? `
+                  <button class="btn-primary" type="button" onclick="startWrong(${bi}, ${curShift})">
+                    Ulangi yang salah (${wrongItems.length})
                   </button>
                 ` : ""}
-                <button class="${!retryMode && S.wrongItems.length > 0 ? "btn-secondary" : "btn-primary"}" type="button" onclick="start(${bi}, ${nextShift})">
-                  Latihan soal baru
+                <button class="${!retryMode && wrongItems.length > 0 ? "btn-secondary" : "btn-primary"}" type="button" onclick="start(${bi}, ${nextShift})">
+                  Lanjut ke Bank ${nextShift + 1}
                 </button>
                 <button class="btn-secondary" type="button" onclick="home()">Kembali</button>
               </div>
